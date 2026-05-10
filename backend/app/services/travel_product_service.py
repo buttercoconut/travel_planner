@@ -1,22 +1,12 @@
-# services/travel_product_service.py
-from typing import List
-from ..models.travel_product import TravelProduct, TravelProductCreate
+from sqlalchemy.orm import Session
+from .. import models, schemas
 
-_products: List[TravelProduct] = []
-_next_id = 1
+def get_products(db: Session, skip: int = 0, limit: int = 10):
+    return db.query(models.TravelProduct).offset(skip).limit(limit).all()
 
-async def create_product(product_in: TravelProductCreate) -> TravelProduct:
-    global _next_id
-    product = TravelProduct(id=_next_id, **product_in.dict())
-    _next_id += 1
-    _products.append(product)
-    return product
-
-async def get_product(product_id: int) -> TravelProduct:
-    for product in _products:
-        if product.id == product_id:
-            return product
-    raise ValueError("Product not found")
-
-async def list_products() -> List[TravelProduct]:
-    return _products
+def create_product(db: Session, product: schemas.TravelProductCreate):
+    db_product = models.TravelProduct(**product.dict())
+    db.add(db_product)
+    db.commit()
+    db.refresh(db_product)
+    return db_product

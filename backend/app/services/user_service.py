@@ -1,23 +1,36 @@
-# services/user_service.py
-from typing import List
-from ..models.user import User, UserCreate
+from sqlalchemy.orm import Session
+from .. import models, schemas
+from ..config import SECRET_KEY, ALGORITHM
+from passlib.context import CryptContext
+from datetime import datetime, timedelta
+from jose import jwt
 
-# In-memory store for demo purposes
-_users: List[User] = []
-_next_id = 1
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
-async def create_user(user_in: UserCreate) -> User:
-    global _next_id
-    user = User(id=_next_id, email=user_in.email, full_name=user_in.full_name)
-    _next_id += 1
-    _users.append(user)
-    return user
+# User service
 
-async def get_user(user_id: int) -> User:
-    for user in _users:
-        if user.id == user_id:
-            return user
-    raise ValueError("User not found")
+def get_users(db: Session, skip: int = 0, limit: int = 10):
+    return db.query(models.User).offset(skip).limit(limit).all()
 
-async def list_users() -> List[User]:
-    return _users
+def get_user_by_email(db: Session, email: str):
+    return db.query(models.User).filter(models.User.email == email).first()
+
+def create_user(db: Session, user: schemas.UserCreate):
+    hashed_password = pwd_context.hash(user.password)
+    db_user = models.User(email=user.email, full_name=user.full_name, hashed_password=hashed_password)
+    db.add(db_user)
+    db.commit()
+    db.refresh(db_user)
+    return db_user
+
+# Travel product service
+
+def get_products(db: Session, skip: int = 0, limit: int = 10):
+    return db.query(models.TravelProduct).offset(skip).limit(limit).all()
+
+def create_product(db: Session, product: schemas.TravelProductCreate):
+    db_product = models.TravelProduct(**product.dict())
+    db.add(db_product)
+    db.commit()
+    db.refresh(db_product)
+    return db_product

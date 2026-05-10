@@ -1,21 +1,17 @@
-# api/travel_product.py
-from fastapi import APIRouter, HTTPException
-from ..services.travel_product_service import create_product, get_product, list_products
-from ..models.travel_product import TravelProductCreate, TravelProduct
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+from .. import models, schemas
+from ..services import travel_product_service
+from ..config import DATABASE_URL
+from ..database import get_db
 
 router = APIRouter()
 
-@router.post("/", response_model=TravelProduct)
-async def create_travel_product(product_in: TravelProductCreate):
-    return await create_product(product_in)
+@router.post("/", response_model=schemas.TravelProduct)
+def create_product(product: schemas.TravelProductCreate, db: Session = Depends(get_db)):
+    return travel_product_service.create_product(db, product)
 
-@router.get("/{product_id}", response_model=TravelProduct)
-async def read_travel_product(product_id: int):
-    try:
-        return await get_product(product_id)
-    except ValueError:
-        raise HTTPException(status_code=404, detail="Product not found")
-
-@router.get("/", response_model=list[TravelProduct])
-async def read_travel_products():
-    return await list_products()
+@router.get("/", response_model=list[schemas.TravelProduct])
+def read_products(skip: int = 0, limit: int = 10, db: Session = Depends(get_db)):
+    products = travel_product_service.get_products(db, skip=skip, limit=limit)
+    return products
